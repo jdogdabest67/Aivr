@@ -35,8 +35,7 @@ footer{text-align:center;color:#77788e;font-size:.8rem;margin-top:34px}
 <button id="enter">ENTER VR</button>
 <p id="status" role="status">Checking VR support…</p>
 </header>
-<h2 class="section-title">The totally serious inspiration wall</h2>
-<section class="gallery" id="gallery" aria-label="Random goofy video game pictures"></section>
+<p class="subtitle">Enter VR to find a few very silly game pictures floating around the room.</p>
 <footer> SPLATVR • early build • please do not feed the loading screen </footer>
 </main>
 <script type="module">
@@ -51,13 +50,45 @@ const games = [
   {id:224480,name:'Octodad: Dadliest Catch',caption:'Definitely a regular human father.'},
   {id:400,name:'Portal 2',caption:'Please do not trust the suspiciously friendly machinery.'}
 ];
-const gallery=document.querySelector('#gallery');
+// Pick three goofy games. Their artwork will be placed on floating panels INSIDE VR.
 const shuffled=[...games].sort(()=>Math.random()-.5).slice(0,3);
-for(const game of shuffled){
- const card=document.createElement('article');card.className='card';card.style.setProperty('--tilt',(Math.random()*2-1).toFixed(1)+'deg');
- const img=document.createElement('img');img.src='https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'+game.id+'/header.jpg';img.alt=game.name+' game artwork';img.loading='lazy';
- const p=document.createElement('p');p.textContent=game.name+' • '+game.caption;
- card.append(img,p);gallery.append(card);
+const button=document.querySelector('#enter'),status=document.querySelector('#status');
+let renderer,scene,camera;
+function makeScene(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x171329);
+ camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,.1,100);camera.position.set(0,1.6,3);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(window.innerWidth,window.innerHeight);renderer.xr.enabled=true;
+ scene.add(new THREE.HemisphereLight(0xcbbcff,0x27203d,2));
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x292044,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;scene.add(floor);
+ const colors=[0xff4fa3,0x8e5cff,0x4de0d0,0xffc857];
+ for(let i=0;i<12;i++){const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.16+Math.random()*.17,1),new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.35,metalness:.1}));mesh.position.set((Math.random()-.5)*9,.5+Math.random()*3,-1-Math.random()*8);scene.add(mesh);}
+ // A curved gallery of floating game-art screens, positioned around the player.
+ const loader=new THREE.TextureLoader();
+ shuffled.forEach((game,i)=>{
+  const angle=(i-1)*0.62;
+  const x=Math.sin(angle)*3.2, z=-2.6-Math.cos(angle)*1.1;
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(2.18,1.48,.09),new THREE.MeshStandardMaterial({color:colors[i],roughness:.45,metalness:.15}));
+  frame.position.set(x,1.85,z);frame.rotation.y=-angle;scene.add(frame);
+  const screen=new THREE.Mesh(new THREE.PlaneGeometry(2.02,1.13),new THREE.MeshBasicMaterial({color:0x29263b}));
+  screen.position.set(x,1.91,z+.052);screen.rotation.y=-angle;scene.add(screen);
+  loader.load('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'+game.id+'/header.jpg',texture=>{
+   texture.colorSpace=THREE.SRGBColorSpace;
+   screen.material=new THREE.MeshBasicMaterial({map:texture});
+  },undefined,()=>{});
+  // Put the game title on a small sign beneath each image.
+  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#171329';ctx.fillRect(0,0,768,128);
+  ctx.fillStyle='white';ctx.font='bold 48px system-ui';ctx.textAlign='center';ctx.fillText(game.name,384,82);
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(2.02,.34),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas)}));
+  label.position.set(x,1.12,z+.05);label.rotation.y=-angle;scene.add(label);
+ });
+ const signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=180;
+ const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#ffffff';signCtx.font='900 100px system-ui';signCtx.textAlign='center';signCtx.fillText('SPLATVR',512,120);
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.3,.58),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(signCanvas),transparent:true}));
+ sign.position.set(0,3.25,-4.5);scene.add(sign);
+ document.body.append(renderer.domElement);
+ renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+ window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
 }
 
 const button=document.querySelector('#enter'),status=document.querySelector('#status');
