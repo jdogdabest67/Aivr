@@ -91,25 +91,13 @@ function makeScene(){
  window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
 }
 
-const button=document.querySelector('#enter'),status=document.querySelector('#status');
-let renderer,scene,camera,animationStarted=false;
 async function checkVR(){
- if(!navigator.xr){status.textContent='WebXR is not available in this browser. Try a compatible browser on your VR headset.';button.disabled=true;return;}
- try{const supported=await navigator.xr.isSessionSupported('immersive-vr');status.textContent=supported?'VR is ready. Put on your headset and jump in.':'VR is not available right now. You can still enjoy the inspiration wall.';button.disabled=!supported;}
- catch{status.textContent='Could not check VR support in this browser.';button.disabled=true;}
-}
-function makeScene(){
- scene=new THREE.Scene();scene.background=new THREE.Color(0x171329);
- camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,.1,100);camera.position.set(0,1.6,3);
- renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(window.innerWidth,window.innerHeight);renderer.xr.enabled=true;
- scene.add(new THREE.HemisphereLight(0xcbbcff,0x27203d,2));
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshStandardMaterial({color:0x292044,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;scene.add(floor);
- const colors=[0xff4fa3,0x8e5cff,0x4de0d0,0xffc857];
- for(let i=0;i<8;i++){const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.22+Math.random()*.18,1),new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.35,metalness:.1}));mesh.position.set((Math.random()-.5)*5,1+Math.random()*2,-2-Math.random()*5);scene.add(mesh);}
- const title=document.createElement('div');title.textContent='SPLATVR';title.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:white;font:900 22px system-ui;letter-spacing:5px;z-index:2;pointer-events:none';document.body.append(title);
- document.body.append(renderer.domElement);
- renderer.setAnimationLoop(()=>renderer.render(scene,camera));
- window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
+ if(!navigator.xr){status.textContent='WebXR is not available in this browser.';button.disabled=true;return;}
+ try{
+  const supported=await navigator.xr.isSessionSupported('immersive-vr');
+  status.textContent=supported?'VR is ready. Put on your headset and jump in.':'VR is not available right now.';
+  button.disabled=!supported;
+ }catch(error){status.textContent='VR check failed: '+(error?.message||'unknown browser error');button.disabled=true;}
 }
 button.addEventListener('click',async()=>{
  button.disabled=true;status.textContent='Opening the VR portal…';
