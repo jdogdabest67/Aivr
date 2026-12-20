@@ -83,6 +83,7 @@ function makeScene(){
  const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#ffffff';signCtx.font='900 100px system-ui';signCtx.textAlign='center';signCtx.fillText('SPLATVR',512,120);
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.3,.58),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(signCanvas),transparent:true}));
  sign.position.set(0,3.25,-4.5);scene.add(sign);
+ // WebXR handles headset position and rotation automatically. No custom head tracking needed.
  // Simple controller visuals. WebXR supplies their real tracked positions.
  for(let hand=0;hand<2;hand++){
   const controller=renderer.xr.getController(hand);
