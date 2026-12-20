@@ -50,10 +50,10 @@ const games = [
 // All three mainline games get their own permanent spot in the VR gallery.
 const shuffled=games;
 const button=document.querySelector('#enter'),status=document.querySelector('#status');
-let renderer,scene,camera;
+let renderer,scene,camera,playerRig;
 function makeScene(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x171329);
- camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,.1,100);camera.position.set(0,1.6,3);
+ camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,.1,100);camera.position.set(0,1.6,0);playerRig=new THREE.Group();playerRig.position.set(0,0,3);playerRig.add(camera);scene.add(playerRig);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(window.innerWidth,window.innerHeight);renderer.xr.enabled=true;
  scene.add(new THREE.HemisphereLight(0xcbbcff,0x27203d,2));
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x292044,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;scene.add(floor);
@@ -83,8 +83,46 @@ function makeScene(){
  const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#ffffff';signCtx.font='900 100px system-ui';signCtx.textAlign='center';signCtx.fillText('SPLATVR',512,120);
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.3,.58),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(signCanvas),transparent:true}));
  sign.position.set(0,3.25,-4.5);scene.add(sign);
+ // Simple controller visuals. WebXR supplies their real tracked positions.
+ for(let hand=0;hand<2;hand++){
+  const controller=renderer.xr.getController(hand);
+  const grip=renderer.xr.getControllerGrip(hand);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.075,.13,.19),new THREE.MeshStandardMaterial({color:hand===0?0x8e5cff:0xff4fa3,roughness:.5}));
+  body.position.set(0,-.025,-.045);grip.add(body);
+  const handle=new THREE.Mesh(new THREE.CylinderGeometry(.027,.035,.13,12),new THREE.MeshStandardMaterial({color:0x242238,roughness:.7}));
+  handle.rotation.x=Math.PI/2;handle.position.set(0,-.105,-.04);grip.add(handle);
+  const ray=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1.5)]),new THREE.LineBasicMaterial({color:0xbda1ff}));
+  controller.add(ray);playerRig.add(controller,grip);
+ }
+ const helpCanvas=document.createElement('canvas');helpCanvas.width=1024;helpCanvas.height=256;
+ const helpCtx=helpCanvas.getContext('2d');helpCtx.fillStyle='#171329';helpCtx.fillRect(0,0,1024,256);
+ helpCtx.fillStyle='#ffffff';helpCtx.textAlign='center';helpCtx.font='bold 48px system-ui';helpCtx.fillText('LEFT STICK: MOVE',512,95);helpCtx.fillText('RIGHT STICK: TURN',512,175);
+ const helpPanel=new THREE.Mesh(new THREE.PlaneGeometry(2.5,.62),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(helpCanvas)}));
+ helpPanel.position.set(0,2.55,-3.1);playerRig.add(helpPanel);
+ let lastTurn=0,lastFrame=performance.now();
  document.body.append(renderer.domElement);
- renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+ renderer.setAnimationLoop(()=>{
+  const now=performance.now(),dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;
+  const session=renderer.xr.getSession();
+  if(session){
+   for(const source of session.inputSources){
+    if(!source.gamepad)continue;
+    const axes=source.gamepad.axes;
+    if(source.handedness==='left'&&axes.length>=4){
+     const x=Math.abs(axes[2])>.14?axes[2]:0,y=Math.abs(axes[3])>.14?axes[3]:0;
+     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);forward.y=0;forward.normalize();
+     const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
+     playerRig.position.addScaledVector(forward,-y*2.2*dt);
+     playerRig.position.addScaledVector(right,x*2.2*dt);
+    }
+    if(source.handedness==='right'&&axes.length>=4){
+     const turn=Math.abs(axes[2])>.65?axes[2]:0;
+     if(turn&&now-lastTurn>280){playerRig.rotation.y-=Math.sign(turn)*Math.PI/6;lastTurn=now;}
+    }
+   }
+  }
+  renderer.render(scene,camera);
+ });
  window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
 }
 
